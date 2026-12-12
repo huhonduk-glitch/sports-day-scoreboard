@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>체육대회 점수판</title>
+<meta name="theme-color" content="#A8322A">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<style>
+:root{
+  --paper:#FFFFFF; --ink:#10182B; --muted:#3F4A5C; --line:#D5DAE1; --soft:#F1F3F6;
+  --track:#A8322A; --track-dark:#7E2219; --field:#17663A; --warn:#8A5A00;
+  --gold:#F2C230; --silver:#CDD3DA; --bronze:#DE9A5C;
+  --f:"Pretendard Variable",Pretendard,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--paper);color:var(--ink);font-family:var(--f);font-size:18px;line-height:1.4;-webkit-font-smoothing:antialiased;padding-bottom:env(safe-area-inset-bottom)}
+button,input{font:inherit;color:inherit}
+:focus-visible{outline:4px solid #1D4ED8;outline-offset:2px}
+
+/* 머리띠: 육상 트랙 */
+.top{background:var(--track);color:#fff;padding:14px 16px 16px;position:relative;overflow:hidden}
+.top::after{content:"";position:absolute;inset:0;pointer-events:none;
+  background:repeating-linear-gradient(to bottom,transparent 0 22px,rgba(255,255,255,.28) 22px 24px)}
+.top-in{position:relative;z-index:1;max-width:1100px;margin:0 auto;display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px}
+.top h1{margin:0;font-size:clamp(1.7rem,6vw,3rem);font-weight:900;letter-spacing:-.02em;line-height:1.1;flex:1 1 auto}
+.status{display:inline-flex;align-items:center;gap:8px;background:#fff;color:var(--ink);border-radius:999px;padding:6px 14px;font-weight:700;font-size:1rem}
+.status i{width:12px;height:12px;border-radius:50%;background:#9AA3AE;display:inline-block}
+.status[data-s="live"] i{background:var(--field)}
+.status[data-s="down"]{background:#FFF4D6}
+.status[data-s="down"] i{background:#C2410C}
+.top-btns{display:flex;gap:8px}
+.tbtn{background:var(--track-dark);color:#fff;border:2px solid #fff;border-radius:10px;padding:8px 14px;font-weight:800;font-size:1rem;cursor:pointer;min-height:44px}
+.tbtn[aria-pressed="true"]{background:#fff;color:var(--track-dark)}
+
+/* 순위판 */
+main{max-width:1100px;margin:0 auto;padding:8px 12px 24px}
+.board{list-style:none;margin:0;padding:0}
+.row{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:6px 14px;
+  padding:12px 6px;border-bottom:3px solid var(--line);background:var(--paper);position:relative}
+.rank{min-width:1.6em;height:1.6em;display:grid;place-items:center;border-radius:12px;background:var(--soft);
+  font-size:clamp(2rem,7vw,4rem);font-weight:900;line-height:1;font-variant-numeric:tabular-nums;padding:0 .12em}
+.row[data-medal="1"] .rank{background:var(--gold)}
+.row[data-medal="2"] .rank{background:var(--silver)}
+.row[data-medal="3"] .rank{background:var(--bronze)}
+.name{font-size:clamp(1.6rem,6vw,3.6rem);font-weight:800;letter-spacing:-.02em;line-height:1.15;min-width:0;overflow-wrap:anywhere}
+.score{font-size:clamp(2.4rem,10vw,6rem);font-weight:900;font-variant-numeric:tabular-nums;letter-spacing:-.03em;line-height:1;text-align:right}
+.score small{font-size:.4em;font-weight:800;margin-left:.15em;color:var(--muted)}
+.row.bump .score{animation:bump .9s ease-out}
+@keyframes bump{0%{color:var(--track);transform:scale(1.12)}100%{color:var(--ink);transform:scale(1)}}
+.empty{padding:40px 8px;font-size:1.4rem;font-weight:700;color:var(--muted);text-align:center}
+
+/* 교사 도구 */
+.tools{grid-column:1/-1;display:none;flex-wrap:wrap;gap:8px;padding-top:4px}
+body.edit .tools{display:flex}
+.b{min-height:48px;min-width:56px;padding:0 14px;border-radius:10px;border:2px solid var(--ink);background:#fff;font-weight:800;font-size:1.15rem;cursor:pointer;font-variant-numeric:tabular-nums}
+.b.plus{background:var(--ink);color:#fff}
+.b.minus{background:#fff}
+.b.ghost{border-color:var(--line);font-size:1rem;font-weight:700}
+.b.danger{border-color:var(--track);color:var(--track)}
+.b:disabled{opacity:.45;cursor:not-allowed}
+.setbox{display:flex;gap:6px}
+.setbox input{width:6.5em;min-height:48px;border:2px solid var(--ink);border-radius:10px;padding:0 10px;font-size:1.15rem;font-weight:700;font-variant-numeric:tabular-nums}
+
+.dock{display:none;position:sticky;bottom:0;background:var(--soft);border-top:3px solid var(--ink);padding:12px;z-index:5}
+body.edit .dock{display:block}
+.dock-in{max-width:1100px;margin:0 auto;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.dock form{display:flex;gap:6px;flex:1 1 260px}
+.dock input{flex:1;min-width:0;min-height:48px;border:2px solid var(--ink);border-radius:10px;padding:0 12px;font-size:1.15rem;font-weight:700;background:#fff}
+
+/* 큰 화면 모드 */
+body.big .top-btns,body.big .dock,body.big .tools,body.big .note{display:none!important}
+body.big .row{padding:1.2vh 1vw}
+body.big .rank{font-size:clamp(2.5rem,7vh,7rem)}
+body.big .name{font-size:clamp(2.2rem,7vh,7rem)}
+body.big .score{font-size:clamp(3rem,10vh,10rem)}
+.exit-big{display:none;position:fixed;right:10px;bottom:10px;z-index:9;opacity:.35}
+body.big .exit-big{display:block}
+.exit-big:hover,.exit-big:focus-visible{opacity:1}
+
+.note{max-width:1100px;margin:0 auto;padding:4px 16px 24px;color:var(--muted);font-size:1rem}
+
+/* 대화상자 · 알림 */
+dialog{border:3px solid var(--ink);border-radius:14px;padding:22px;max-width:min(92vw,420px);width:100%}
+dialog::backdrop{background:rgba(16,24,43,.55)}
+dialog h2{margin:0 0 6px;font-size:1.5rem}
+dialog p{margin:0 0 14px;color:var(--muted)}
+dialog input{width:100%;min-height:56px;border:2px solid var(--ink);border-radius:10px;padding:0 14px;font-size:1.6rem;font-weight:800;letter-spacing:.15em}
+.dlg-btns{display:flex;gap:8px;justify-content:flex-end;margin-top:14px}
+.err{color:var(--track);font-weight:800;min-height:1.4em;margin-top:8px}
+.toast{position:fixed;left:50%;bottom:calc(90px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:#fff;
+  padding:12px 20px;border-radius:12px;font-weight:800;font-size:1.1rem;z-index:20;opacity:0;pointer-events:none;transition:opacity .2s;max-width:90vw;text-align:center}
+.toast.on{opacity:1}
+.toast.bad{background:var(--track)}
+
+@media (max-width:560px){
+  .row{gap:6px 10px;padding:10px 2px}
+  .score{font-size:clamp(2.6rem,11vw,6rem)}
+  .tools .b{min-width:52px;padding:0 10px}
+  .setbox input{width:5em}
+  .dock{padding:8px;position:static}
+  .dock-in{gap:6px}
+  .dock .b{font-size:1rem;padding:0 10px}
+}
+@media (prefers-reduced-motion:reduce){
+  .row.bump .score{animation:none}
+  *{transition:none!important}
+}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="top-in">
+    <h1>체육대회 점수판</h1>
+    <span class="status" id="status" data-s="wait" role="status"><i></i><span id="statusText">연결하는 중</span></span>
+    <div class="top-btns">
+      <button class="tbtn" id="editBtn" aria-pressed="false">교사 모드</button>
+      <button class="tbtn" id="bigBtn">큰 화면</button>
+    </div>
+  </div>
+</header>
+
+<main>
+  <ol class="board" id="board" aria-label="학급 순위"></ol>
+  <p class="empty" id="empty" hidden>아직 학급이 없습니다. 교사 모드에서 학급을 추가하세요.</p>
+</main>
+<p class="note" id="note">점수는 교사 모드에서만 바꿀 수 있습니다. 화면은 자동으로 바뀝니다.</p>
+
+<div class="dock" id="dock">
+  <div class="dock-in">
+    <form id="addForm">
+      <input id="addName" maxlength="30" placeholder="학급 이름 (예: 3학년 2반)" aria-label="새 학급 이름" autocomplete="off">
+      <button class="b plus" type="submit">학급 추가</button>
+    </form>
+    <button class="b" id="undoBtn" disabled>되돌리기</button>
+    <button class="b ghost" id="resetBtn">모두 0점으로</button>
+    <button class="b ghost" id="pinBtn">PIN 바꾸기</button>
+    <button class="b ghost" id="lockBtn">교사 모드 끝내기</button>
+  </div>
+</div>
+
+<button class="tbtn exit-big" id="exitBig">큰 화면 끝내기</button>
+
+<dialog id="pinDlg">
+  <form method="dialog" id="pinForm">
+    <h2>교사 PIN 입력</h2>
+    <p>PIN을 넣으면 이 기기에서 점수를 바꿀 수 있습니다.</p>
+    <input id="pinInput" type="password" inputmode="numeric" autocomplete="current-password" aria-label="교사 PIN">
+    <div class="err" id="pinErr"></div>
+    <div class="dlg-btns">
+      <button class="b ghost" value="cancel" formnovalidate>취소</button>
+      <button class="b plus" value="ok" id="pinOk">확인</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="newPinDlg">
+  <form method="dialog" id="newPinForm">
+    <h2>PIN 바꾸기</h2>
+    <p>새 PIN을 6자리 이상으로 넣으세요. 다른 교사 기기는 새 PIN으로 다시 들어와야 합니다.</p>
+    <input id="newPinInput" type="password" inputmode="numeric" autocomplete="new-password" aria-label="새 PIN">
+    <div class="err" id="newPinErr"></div>
+    <div class="dlg-btns">
+      <button class="b ghost" value="cancel" formnovalidate>취소</button>
+      <button class="b plus" value="ok">바꾸기</button>
+    </div>
+  </form>
+</dialog>
+
+<div class="toast" id="toast" role="alert"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+// Supabase 공개 접속 정보 (공개용 키: 읽기만 가능, 쓰기는 서버에서 PIN 확인)
+const SUPABASE_URL = 'https://hwlhnanplvyrbvfxewee.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_rut42NpXaVNz-B0M67V05g_xpAjPO-Z';
+const CACHE_KEY = 'sportsday.cache.v1';
+const PIN_KEY = 'sportsday.pin.v1';
+
+const $ = id => document.getElementById(id);
+const board = $('board');
+let db = null;
+let classes = [];
+let lastChange = null;
+let pin = localStorage.getItem(PIN_KEY) || '';
+let live = false;
+const rows = new Map();   // id -> row 요소
+const prevScore = new Map();
+
+/* ---------- 화면 그리기 ---------- */
+function ranked(list){
+  const sorted = [...list].sort((a,b)=> b.score - a.score || a.name.localeCompare(b.name,'ko',{numeric:true}));
+  return sorted.map(c => ({...c, rank: 1 + sorted.filter(o => o.score > c.score).length}));
+}
+
+function makeRow(c){
+  const li = document.createElement('li');
+  li.className = 'row';
+  li.dataset.id = c.id;
+  li.innerHTML = `
+    <span class="rank"></span>
+    <span class="name"></span>
+    <span class="score"><span class="num"></span><small>점</small></span>
+    <div class="tools">
+      <button class="b minus" data-d="-1">−1</button>
+      <button class="b plus" data-d="1">+1</button>
+      <button class="b plus" data-d="5">+5</button>
+      <button class="b plus" data-d="10">+10</button>
+      <span class="setbox"><input type="number" inputmode="numeric" placeholder="점수" aria-label="점수 직접 입력"><button class="b" data-act="set">입력</button></span>
+      <button class="b ghost" data-act="rename">이름 바꾸기</button>
+      <button class="b ghost danger" data-act="delete">삭제</button>
+    </div>`;
+  li.querySelector('.tools').addEventListener('click', e => onRowTool(e, li));
+  li.querySelector('.setbox input').addEventListener('keydown', e => { if(e.key==='Enter'){ e.preventDefault(); li.querySelector('[data-act="set"]').click(); }});
+  return li;
+}
+
+function render(){
+  const list = ranked(classes);
+  $('empty').hidden = list.length > 0;
+
+  // 위치 기억 (순위 이동 애니메이션)
+  const before = new Map();
+  rows.forEach((el,id) => before.set(id, el.getBoundingClientRect().top));
+
+  const alive = new Set(list.map(c => String(c.id)));
+  rows.forEach((el,id) => { if(!alive.has(id)){ el.remove(); rows.delete(id); prevScore.delete(id); }});
+
+  list.forEach(c => {
+    const id = String(c.id);
+    let el = rows.get(id);
+    if(!el){ el = makeRow(c); rows.set(id, el); }
+    el.querySelector('.rank').textContent = c.rank;
+    el.querySelector('.name').textContent = c.name;
+    el.querySelector('.num').textContent = c.score.toLocaleString('ko-KR');
+    el.dataset.medal = c.rank <= 3 ? c.rank : '';
+    el.setAttribute('aria-label', `${c.rank}위 ${c.name} ${c.score}점`);
+    if(prevScore.has(id) && prevScore.get(id) !== c.score){
+      el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump');
+    }
+    prevScore.set(id, c.score);
+    board.appendChild(el);   // 순위 순서대로 다시 놓기
+  });
+
+  if(!matchMedia('(prefers-reduced-motion: reduce)').matches){
+    rows.forEach((el,id) => {
+      if(!before.has(id)) return;
+      const dy = before.get(id) - el.getBoundingClientRect().top;
+      if(Math.abs(dy) > 1){
+        el.animate([{transform:`translateY(${dy}px)`},{transform:'translateY(0)'}],{duration:600,easing:'cubic-bezier(.2,.8,.2,1)'});
+      }
+    });
+  }
+
+  const ub = $('undoBtn');
+  if(lastChange){
+    const d = lastChange.new_score - lastChange.old_score;
+    ub.disabled = false;
+    ub.textContent = `되돌리기 (${lastChange.class_name} ${d>0?'+':''}${d})`;
+  } else {
+    ub.disabled = true;
+    ub.textContent = '되돌리기';
+  }
+}
+
+/* ---------- 상태 · 알림 ---------- */
+function setStatus(s, text){
+  $('status').dataset.s = s;
+  $('statusText').textContent = text;
+}
+let toastTimer;
+function toast(msg, bad){
+  const t = $('toast');
+  t.textContent = msg; t.className = 'toast on' + (bad ? ' bad' : '');
+  clearTimeout(toastTimer); toastTimer = setTimeout(()=> t.className = 'toast', bad ? 3500 : 1800);
+}
+function hhmm(ts){ const d = new Date(ts); return d.toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit'}); }
+
+/* ---------- 데이터 ---------- */
+function loadCache(){
+  try{
+    const c = JSON.parse(localStorage.getItem(CACHE_KEY) || 'null');
+    if(c){ classes = c.classes || []; lastChange = c.last || null; render(); return c.at; }
+  }catch(e){}
+  return null;
+}
+
+let loading = null, again = false;
+async function load(){
+  if(!db) return;
+  if(loading){ again = true; return loading; }
+  loading = (async () => {
+    try{
+      const [r1, r2] = await Promise.all([
+        db.from('classes').select('id,name,score').order('id'),
+        db.from('score_log').select('class_name,old_score,new_score').order('id',{ascending:false}).limit(1)
+      ]);
+      if(r1.error) throw r1.error;
+      classes = r1.data;
+      lastChange = (r2.data && r2.data[0]) || null;
+      const at = Date.now();
+      localStorage.setItem(CACHE_KEY, JSON.stringify({classes, last:lastChange, at}));
+      render();
+      if(live) setStatus('live','실시간 연결됨');
+      else setStatus('wait','연결됨 (10초마다 확인)');
+    }catch(e){
+      const c = JSON.parse(localStorage.getItem(CACHE_KEY) || 'null');
+      setStatus('down', c ? `연결 끊김, ${hhmm(c.at)} 기록 표시 중` : '연결 끊김');
+    }
+  })();
+  await loading; loading = null;
+  if(again){ again = false; load(); }
+}
+
+let loadTimer;
+function scheduleLoad(){ clearTimeout(loadTimer); loadTimer = setTimeout(load, 150); }
+
+function subscribe(){
+  db.channel('scoreboard')
+    .on('postgres_changes', {event:'*', schema:'public', table:'classes'}, scheduleLoad)
+    .subscribe(status => {
+      if(status === 'SUBSCRIBED'){ live = true; load(); }
+      else if(['CHANNEL_ERROR','TIMED_OUT','CLOSED'].includes(status)){ live = false; load(); }
+    });
+}
+
+/* ---------- 교사 기능 ---------- */
+function isPinError(err){ return err && (err.code === '28P01' || /PIN이 맞지/.test(err.message||'')); }
+
+async function call(fn, args, okMsg){
+  if(!pin){ openPin(); return false; }
+  const { error } = await db.rpc(fn, {p_pin: pin, ...args});
+  if(error){
+    if(isPinError(error)){ lock(); toast('PIN이 바뀌었거나 틀립니다. 다시 넣으세요.', true); openPin(); }
+    else if(/fetch|network/i.test(error.message||'')) toast('인터넷 연결을 확인하세요. 점수가 저장되지 않았습니다.', true);
+    else toast(error.message || '저장하지 못했습니다.', true);
+    return false;
+  }
+  if(okMsg) toast(okMsg);
+  load();
+  return true;
+}
+
+async function onRowTool(e, li){
+  const btn = e.target.closest('button'); if(!btn) return;
+  const id = Number(li.dataset.id);
+  const c = classes.find(x => x.id === id); if(!c) return;
+  if(btn.dataset.d){
+    const d = Number(btn.dataset.d);
+    btn.disabled = true;
+    await call('change_score', {p_id:id, p_delta:d}, `${c.name} ${d>0?'+':''}${d}점`);
+    btn.disabled = false;
+  } else if(btn.dataset.act === 'set'){
+    const inp = li.querySelector('.setbox input');
+    const v = inp.value.trim();
+    if(v === '' || !Number.isInteger(Number(v))){ toast('점수를 숫자로 넣으세요.', true); inp.focus(); return; }
+    if(await call('set_score', {p_id:id, p_score:Number(v)}, `${c.name} ${Number(v)}점으로 바꿈`)) inp.value = '';
+  } else if(btn.dataset.act === 'rename'){
+    const n = prompt('새 학급 이름', c.name);
+    if(n && n.trim() && n.trim() !== c.name) call('rename_class', {p_id:id, p_name:n.trim()}, '이름을 바꿨습니다');
+  } else if(btn.dataset.act === 'delete'){
+    if(confirm(`${c.name}을(를) 삭제할까요? 점수와 기록도 함께 지워집니다.`)) call('delete_class', {p_id:id}, `${c.name} 삭제함`);
+  }
+}
+
+function setEdit(on){
+  document.body.classList.toggle('edit', on);
+  $('editBtn').setAttribute('aria-pressed', String(on));
+  $('editBtn').textContent = on ? '교사 모드 켜짐' : '교사 모드';
+}
+function lock(){ pin = ''; localStorage.removeItem(PIN_KEY); setEdit(false); }
+
+function openPin(){
+  $('pinErr').textContent = ''; $('pinInput').value = '';
+  $('pinDlg').showModal(); $('pinInput').focus();
+}
+$('pinForm').addEventListener('submit', async e => {
+  if(e.submitter && e.submitter.value === 'cancel') return;
+  e.preventDefault();
+  const p = $('pinInput').value.trim();
+  if(!p){ $('pinErr').textContent = 'PIN을 넣으세요.'; return; }
+  $('pinOk').disabled = true; $('pinErr').textContent = '확인하는 중';
+  const { error } = await db.rpc('verify_pin', {p_pin:p});
+  $('pinOk').disabled = false;
+  if(error){ $('pinErr').textContent = isPinError(error) ? 'PIN이 맞지 않습니다.' : '인터넷 연결을 확인하세요.'; return; }
+  pin = p; localStorage.setItem(PIN_KEY, p);
+  $('pinDlg').close(); setEdit(true); toast('교사 모드를 켰습니다');
+});
+
+$('editBtn').addEventListener('click', () => {
+  if(document.body.classList.contains('edit')) setEdit(false);
+  else if(pin) setEdit(true);
+  else openPin();
+});
+$('lockBtn').addEventListener('click', () => { lock(); toast('교사 모드를 끝냈습니다. 이 기기에서 PIN을 지웠습니다.'); });
+
+$('addForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const n = $('addName').value.trim();
+  if(!n){ $('addName').focus(); return; }
+  if(classes.some(c => c.name === n)){ toast('같은 이름의 학급이 이미 있습니다.', true); return; }
+  if(await call('add_class', {p_name:n}, `${n} 추가함`)){ $('addName').value = ''; $('addName').focus(); }
+});
+$('undoBtn').addEventListener('click', () => {
+  if(lastChange) call('undo_last', {}, `되돌렸습니다 (${lastChange.class_name} ${lastChange.old_score}점)`);
+});
+$('resetBtn').addEventListener('click', () => {
+  if(!confirm('모든 학급 점수를 0점으로 바꿀까요? 되돌리기 기록도 지워집니다.')) return;
+  if(!confirm('정말 모두 0점으로 바꿀까요? 되돌릴 수 없습니다.')) return;
+  call('reset_scores', {}, '모든 점수를 0점으로 바꿨습니다');
+});
+$('pinBtn').addEventListener('click', () => {
+  $('newPinErr').textContent = ''; $('newPinInput').value = '';
+  $('newPinDlg').showModal(); $('newPinInput').focus();
+});
+$('newPinForm').addEventListener('submit', async e => {
+  if(e.submitter && e.submitter.value === 'cancel') return;
+  e.preventDefault();
+  const np = $('newPinInput').value.trim();
+  if(np.length < 6){ $('newPinErr').textContent = '6자리 이상으로 넣으세요.'; return; }
+  const { error } = await db.rpc('change_pin', {p_pin:pin, p_new_pin:np});
+  if(error){ $('newPinErr').textContent = isPinError(error) ? '지금 PIN이 맞지 않습니다. 교사 모드를 다시 켜세요.' : (error.message || '바꾸지 못했습니다.'); return; }
+  pin = np; localStorage.setItem(PIN_KEY, np);
+  $('newPinDlg').close(); toast('PIN을 바꿨습니다');
+});
+
+/* ---------- 큰 화면 ---------- */
+function setBig(on){
+  document.body.classList.toggle('big', on);
+  if(on && document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(()=>{});
+  if(!on && document.fullscreenElement) document.exitFullscreen().catch(()=>{});
+}
+$('bigBtn').addEventListener('click', () => setBig(true));
+$('exitBig').addEventListener('click', () => setBig(false));
+document.addEventListener('keydown', e => { if(e.key === 'Escape' && document.body.classList.contains('big')) setBig(false); });
+document.addEventListener('fullscreenchange', () => { if(!document.fullscreenElement) document.body.classList.remove('big'); });
+
+/* ---------- 시작 ---------- */
+const cachedAt = loadCache();
+if(cachedAt) setStatus('wait', `${hhmm(cachedAt)} 기록 표시 중, 연결하는 중`);
+if(window.supabase){
+  db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+  load();
+  subscribe();
+} else {
+  setStatus('down', cachedAt ? `연결 끊김, ${hhmm(cachedAt)} 기록 표시 중` : '연결 끊김');
+}
+setInterval(() => { if(!live) load(); }, 10000);
+document.addEventListener('visibilitychange', () => { if(!document.hidden) load(); });
+window.addEventListener('online', load);
+window.addEventListener('offline', () => { live = false; load(); });
+</script>
+</body>
+</html>
